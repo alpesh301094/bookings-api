@@ -25,6 +25,13 @@ def make_booking(client: TestClient, guest_id: int, **overrides) -> dict:
     return response.json()
 
 
+def test_booking_manager_page_is_served(client: TestClient) -> None:
+    response = client.get("/ui")
+    assert response.status_code == 200
+    assert "Hotel Manager" in response.text
+    assert "request(`/bookings?page=" in response.text
+
+
 def test_create_guest_and_duplicate_email(client: TestClient) -> None:
     make_guest(client)
     response = client.post("/guests", json={"name": "Other", "email": "a@example.com"})

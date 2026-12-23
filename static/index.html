@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Bookings | Hotel Manager</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+      body { background: #f5f7fb; }
+      .navbar-brand { letter-spacing: .02em; }
+      .card { border: 0; box-shadow: 0 2px 12px rgba(30, 45, 70, .06); }
+      .table > :not(caption) > * > * { padding: .9rem .75rem; }
+      .empty-state { padding: 3rem 1rem; }
+      .form-label { font-weight: 500; }
+    </style>
+  </head>
+  <body>
+    <nav class="navbar navbar-dark bg-primary">
+      <div class="container">
+        <a class="navbar-brand fw-semibold" href="/ui">Hotel Manager</a>
+        <a class="btn btn-outline-light btn-sm" href="/docs" target="_blank" rel="noreferrer">API docs</a>
+      </div>
+    </nav>
+
+    <main class="container py-4 py-lg-5">
+      <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4">
+        <div>
+          <h1 class="h3 mb-1">Bookings</h1>
+          <p class="text-secondary mb-0">Create and manage guest reservations.</p>
+        </div>
+        <div class="d-flex gap-2">
+          <button class="btn btn-outline-primary" id="addGuestButton" type="button">Add guest</button>
+          <button class="btn btn-primary" id="addBookingButton" type="button">New booking</button>
+        </div>
+      </div>
+
+      <div id="alertArea" aria-live="polite"></div>
+      <section class="card">
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th scope="col">Guest</th>
+                  <th scope="col">Room</th>
+                  <th scope="col">Stay</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Total</th>
+                  <th scope="col" class="text-end">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="bookingRows">
+                <tr><td colspan="6" class="text-center text-secondary py-4">Loading bookings...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card-footer bg-white d-flex justify-content-between align-items-center">
+          <small class="text-secondary" id="pageSummary"></small>
+          <div class="btn-group btn-group-sm" aria-label="Booking pages">
+            <button class="btn btn-outline-secondary" id="previousPage" type="button">Previous</button>
+            <button class="btn btn-outline-secondary" id="nextPage" type="button">Next</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="modal fade" id="bookingModal" tabindex="-1" aria-labelledby="bookingModalTitle" aria-hidden="true">
+      <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+          <form id="bookingForm">
+            <div class="modal-header">
+              <h2 class="modal-title fs-5" id="bookingModalTitle">New booking</h2>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+              <input id="bookingId" type="hidden">
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label" for="guestId">Guest</label>
+                  <select class="form-select" id="guestId" required></select>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label" for="roomNumber">Room number</label>
+                  <input class="form-control" id="roomNumber" type="number" min="1" required>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label" for="checkIn">Check-in</label>
+                  <input class="form-control" id="checkIn" type="date" required>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label" for="checkOut">Check-out</label>
+                  <input class="form-control" id="checkOut" type="date" required>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label" for="nightlyRate">Nightly rate</label>
+                  <input class="form-control" id="nightlyRate" type="number" min="0.01" step="0.01" required>
+                </div>
+                <div class="col-md-6 d-none" id="statusField">
+                  <label class="form-label" for="status">Status</label>
+                  <select class="form-select" id="status">
+                    <option value="pending">Pending</option>
+                    <option value="confirmed">Confirmed</option>
+                    <option value="cancelled">Cancelled</option>
+                  </select>
+                </div>
+                <div class="col-12">
+                  <label class="form-label" for="notes">Notes <span class="text-secondary fw-normal">(optional)</span></label>
+                  <textarea class="form-control" id="notes" rows="3" maxlength="1000"></textarea>
+                </div>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancel</button>
+              <button class="btn btn-primary" id="saveBookingButton" type="submit">Save booking</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal fade" id="guestModal" tabindex="-1" aria-labelledby="guestModalTitle" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <form id="guestForm">
+            <div class="modal-header">
+              <h2 class="modal-title fs-5" id="guestModalTitle">Add guest</h2>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+              <div class="mb-3">
+                <label class="form-label" for="guestName">Name</label>
+                <input class="form-control" id="guestName" maxlength="100" required>
+              </div>
+              <div class="mb-3">
+                <label class="form-label" for="guestEmail">Email</label>
+                <input class="form-control" id="guestEmail" type="email" maxlength="255" required>
+              </div>
+              <div>
+                <label class="form-label" for="guestPhone">Phone <span class="text-secondary fw-normal">(optional)</span></label>
+                <input class="form-control" id="guestPhone" maxlength="30">
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancel</button>
+              <button class="btn btn-primary" id="saveGuestButton" type="submit">Save guest</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+      const bookingModal = new bootstrap.Modal(document.getElementById("bookingModal"));
+      const guestModal = new bootstrap.Modal(document.getElementById("guestModal"));
+      const rows = document.getElementById("bookingRows");
+      const guestSelect = document.getElementById("guestId");
+      const pageSize = 10;
+      let guests = [];
+      let page = 1;
+      let totalBookings = 0;
+
+      function escapeHtml(value) {
+        return String(value ?? "").replace(/[&<>"']/g, character => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        })[character]);
+      }
+
+      function showAlert(message, type = "danger") {
+        document.getElementById("alertArea").innerHTML =
+          `<div class="alert alert-${type} alert-dismissible fade show" role="alert">
+            ${escapeHtml(message)}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>`;
+      }
+
+      async function request(url, options = {}) {
+        const response = await fetch(url, {
+          ...options,
+          headers: { "Content-Type": "application/json", ...options.headers }
+        });
+        if (!response.ok) {
+          let message = `Request failed (${response.status})`;
+          try {
+            const body = await response.json();
+            message = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail ?? body);
+          } catch {
+            message = response.statusText || message;
+          }
+          throw new Error(message);
+        }
+        return response.status === 204 ? null : response.json();
+      }
+
+      async function loadGuests() {
+        guests = await request("/guests");
+        guestSelect.innerHTML = guests.length
+          ? guests.map(guest => `<option value="${guest.id}">${escapeHtml(guest.name)} — ${escapeHtml(guest.email)}</option>`).join("")
+          : '<option value="">Add a guest first</option>';
+        guestSelect.disabled = guests.length === 0;
+        document.getElementById("addBookingButton").disabled = guests.length === 0;
+      }
+
+      async function loadBookings() {
+        rows.innerHTML = '<tr><td colspan="6" class="text-center text-secondary py-4">Loading bookings...</td></tr>';
+        try {
+          const result = await request(`/bookings?page=${page}&per_page=${pageSize}`);
+          totalBookings = result.total;
+          const guestById = new Map(guests.map(guest => [guest.id, guest]));
+          if (!result.items.length) {
+            rows.innerHTML = `<tr><td colspan="6" class="text-center text-secondary empty-state">
+              ${totalBookings ? "No bookings on this page." : "No bookings yet. Create your first booking to get started."}
+            </td></tr>`;
+          } else {
+            rows.innerHTML = result.items.map(booking => {
+              const guest = guestById.get(booking.guest_id);
+              const badge = booking.status === "confirmed" ? "success" : booking.status === "cancelled" ? "secondary" : "warning text-dark";
+              return `<tr>
+                <td><div class="fw-medium">${escapeHtml(guest?.name ?? `Guest #${booking.guest_id}`)}</div>
+                    <small class="text-secondary">${escapeHtml(guest?.email ?? "")}</small></td>
+                <td>${booking.room_number}</td>
+                <td>${escapeHtml(booking.check_in)} <span class="text-secondary">to</span> ${escapeHtml(booking.check_out)}
+                    <small class="d-block text-secondary">${booking.nights} night${booking.nights === 1 ? "" : "s"}</small></td>
+                <td><span class="badge text-bg-${badge}">${escapeHtml(booking.status)}</span></td>
+                <td>$${Number(booking.total_price).toFixed(2)}</td>
+                <td class="text-end text-nowrap">
+                  <button class="btn btn-sm btn-outline-primary me-1" data-action="edit" data-id="${booking.id}" type="button">Edit</button>
+                  <button class="btn btn-sm btn-outline-danger" data-action="delete" data-id="${booking.id}" type="button">Delete</button>
+                </td>
+              </tr>`;
+            }).join("");
+          }
+          const first = totalBookings ? (page - 1) * pageSize + 1 : 0;
+          const last = Math.min(page * pageSize, totalBookings);
+          document.getElementById("pageSummary").textContent = `Showing ${first}–${last} of ${totalBookings}`;
+          document.getElementById("previousPage").disabled = page <= 1;
+          document.getElementById("nextPage").disabled = last >= totalBookings;
+        } catch (error) {
+          rows.innerHTML = '<tr><td colspan="6" class="text-center text-danger py-4">Could not load bookings.</td></tr>';
+          showAlert(error.message);
+        }
+      }
+
+      async function refresh() {
+        try {
+          await loadGuests();
+          await loadBookings();
+        } catch (error) {
+          rows.innerHTML = '<tr><td colspan="6" class="text-center text-danger py-4">Could not connect to the API.</td></tr>';
+          showAlert(error.message);
+        }
+      }
+
+      function openNewBooking() {
+        document.getElementById("bookingForm").reset();
+        document.getElementById("bookingId").value = "";
+        document.getElementById("bookingModalTitle").textContent = "New booking";
+        document.getElementById("statusField").classList.add("d-none");
+        document.getElementById("saveBookingButton").textContent = "Create booking";
+        bookingModal.show();
+      }
+
+      async function editBooking(id) {
+        try {
+          const booking = await request(`/bookings/${id}`);
+          document.getElementById("bookingForm").reset();
+          document.getElementById("bookingId").value = booking.id;
+          document.getElementById("guestId").value = booking.guest_id;
+          document.getElementById("roomNumber").value = booking.room_number;
+          document.getElementById("checkIn").value = booking.check_in;
+          document.getElementById("checkOut").value = booking.check_out;
+          document.getElementById("nightlyRate").value = booking.nightly_rate;
+          document.getElementById("status").value = booking.status;
+          document.getElementById("notes").value = booking.notes ?? "";
+          document.getElementById("bookingModalTitle").textContent = `Edit booking #${booking.id}`;
+          document.getElementById("statusField").classList.remove("d-none");
+          document.getElementById("saveBookingButton").textContent = "Save changes";
+          bookingModal.show();
+        } catch (error) {
+          showAlert(error.message);
+        }
+      }
+
+      document.getElementById("addBookingButton").addEventListener("click", openNewBooking);
+      document.getElementById("addGuestButton").addEventListener("click", () => {
+        document.getElementById("guestForm").reset();
+        guestModal.show();
+      });
+      document.getElementById("previousPage").addEventListener("click", () => {
+        if (page > 1) { page -= 1; loadBookings(); }
+      });
+      document.getElementById("nextPage").addEventListener("click", () => {
+        if (page * pageSize < totalBookings) { page += 1; loadBookings(); }
+      });
+
+      rows.addEventListener("click", async event => {
+        const button = event.target.closest("button[data-action]");
+        if (!button) return;
+        if (button.dataset.action === "edit") {
+          await editBooking(button.dataset.id);
+          return;
+        }
+        if (button.dataset.action === "delete" && window.confirm(`Delete booking #${button.dataset.id}?`)) {
+          try {
+            await request(`/bookings/${button.dataset.id}`, { method: "DELETE" });
+            if (page > 1 && rows.querySelectorAll("tr").length === 1) page -= 1;
+            await loadBookings();
+            showAlert("Booking deleted.", "success");
+          } catch (error) {
+            showAlert(error.message);
+          }
+        }
+      });
+
+      document.getElementById("bookingForm").addEventListener("submit", async event => {
+        event.preventDefault();
+        const id = document.getElementById("bookingId").value;
+        const body = {
+          room_number: Number(document.getElementById("roomNumber").value),
+          check_in: document.getElementById("checkIn").value,
+          check_out: document.getElementById("checkOut").value,
+          nightly_rate: document.getElementById("nightlyRate").value,
+          notes: document.getElementById("notes").value || null
+        };
+        if (!id) {
+          body.guest_id = Number(guestSelect.value);
+        } else {
+          body.status = document.getElementById("status").value;
+        }
+        const button = document.getElementById("saveBookingButton");
+        button.disabled = true;
+        try {
+          await request(id ? `/bookings/${id}` : "/bookings", {
+            method: id ? "PATCH" : "POST",
+            body: JSON.stringify(body)
+          });
+          bookingModal.hide();
+          page = 1;
+          await loadBookings();
+          showAlert(id ? "Booking updated." : "Booking created.", "success");
+        } catch (error) {
+          showAlert(error.message);
+        } finally {
+          button.disabled = false;
+        }
+      });
+
+      document.getElementById("guestForm").addEventListener("submit", async event => {
+        event.preventDefault();
+        const button = document.getElementById("saveGuestButton");
+        button.disabled = true;
+        try {
+          await request("/guests", {
+            method: "POST",
+            body: JSON.stringify({
+              name: document.getElementById("guestName").value.trim(),
+              email: document.getElementById("guestEmail").value.trim(),
+              phone: document.getElementById("guestPhone").value.trim() || null
+            })
+          });
+          guestModal.hide();
+          await loadGuests();
+          showAlert("Guest created.", "success");
+        } catch (error) {
+          showAlert(error.message);
+        } finally {
+          button.disabled = false;
+        }
+      });
+
+      refresh();
+    </script>
+  </body>
+</html>
