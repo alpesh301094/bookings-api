@@ -99,6 +99,9 @@ uv run ruff format .
 
 | Method | Path | Description |
 | --- | --- | --- |
+| `POST` | `/auth/register` | Register a user |
+| `POST` | `/auth/login` | Obtain an access token using OAuth2 form data |
+| `GET` | `/auth/me` | Get the authenticated user |
 | `POST` | `/guests` | Create a guest |
 | `GET` | `/guests/{guest_id}` | Get a guest |
 | `POST` | `/bookings` | Create a booking |

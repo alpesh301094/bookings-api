@@ -33,3 +33,9 @@ def client() -> Iterator[TestClient]:
     app.dependency_overrides[get_db] = override_get_db
     yield TestClient(app)
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def db_session() -> Iterator[Session]:
+    with TestingSession() as session:
+        yield session

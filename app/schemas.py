@@ -2,7 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 BookingStatus = Literal["pending", "confirmed", "cancelled"]
 
@@ -74,3 +74,33 @@ class Page[T](BaseModel):
     total: int
     page: int
     per_page: int
+
+
+class UserCreate(BaseModel):
+    email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", max_length=255)
+    full_name: str = Field(min_length=1, max_length=100)
+    password: str = Field(min_length=8, max_length=128)
+
+    @field_validator(
+        "email", mode="before"
+    )  # "before" = clean it, then check the pattern
+    @classmethod
+    def normalize_email(cls, value: object) -> object:
+        return value.strip().lower() if isinstance(value, str) else value
+
+
+class UserOut(BaseModel):
+    """No hashed_password here: like $hidden in Laravel."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    email: str
+    full_name: str
+    role: str
+    is_active: bool
+
+
+class Token(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
