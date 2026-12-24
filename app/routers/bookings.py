@@ -5,11 +5,12 @@ from fastapi import APIRouter, HTTPException, Query, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.deps import BookingDep, DbDep
+from app.deps import AdminUser, BookingDep, CurrentUser, DbDep
 from app.models import Booking, Guest
 from app.schemas import BookingCreate, BookingOut, BookingStatus, BookingUpdate, Page
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
+GUEST_EDITABLE = {"check_in", "check_out", "notes", "status"}
 
 
 def active_bookings():
@@ -42,7 +43,7 @@ def has_overlap(
 
 
 @router.post("", status_code=201)
-def create_booking(data: BookingCreate, db: DbDep) -> BookingOut:
+def create_booking(user: CurrentUser, data: BookingCreate, db: DbDep) -> BookingOut:
     if db.get(Guest, data.guest_id) is None:
         raise HTTPException(status_code=404, detail=f"Guest {data.guest_id} not found")
     if has_overlap(db, data.room_number, data.check_in, data.check_out):
@@ -50,6 +51,7 @@ def create_booking(data: BookingCreate, db: DbDep) -> BookingOut:
             status_code=409, detail="Room is already booked for these dates"
         )
     booking = Booking(**data.model_dump())
+    booking.created_by_id = user.id
     db.add(booking)
     db.commit()
     return booking
@@ -57,6 +59,7 @@ def create_booking(data: BookingCreate, db: DbDep) -> BookingOut:
 
 @router.get("")
 def list_bookings(
+    user: CurrentUser,
     db: DbDep,
     status: BookingStatus | None = None,
     room_number: Annotated[int | None, Query(gt=0)] = None,
@@ -68,6 +71,8 @@ def list_bookings(
 ) -> Page[BookingOut]:
     """List bookings with filters and pagination."""
     stmt = active_bookings()
+    if user.role == "guest":
+        stmt = stmt.where(Booking.created_by_id == user.id)
     if status is not None:
         stmt = stmt.where(Booking.status == status)
     if room_number is not None:
@@ -95,11 +100,20 @@ def get_bookings(booking: BookingDep) -> BookingOut:
 
 @router.patch("/{booking_id}", status_code=200)
 def update_booking(
+    user: CurrentUser,
     data: BookingUpdate,
     booking: BookingDep,
     db: DbDep,
 ) -> BookingOut:
     changes = data.model_dump(exclude_unset=True)
+
+    if user.role == "guest":
+        forbidden = set(changes) - GUEST_EDITABLE
+        if forbidden or changes.get("status", "cancelled") != "cancelled":
+            raise HTTPException(
+                status_code=403,
+                detail="Guests can only change dates and notes, or cancel",
+            )
 
     new_in = changes.get("check_in", booking.check_in)
     new_out = changes.get("check_out", booking.check_out)
@@ -131,7 +145,7 @@ def update_booking(
 
 
 @router.delete("/{booking_id}", status_code=204)
-def delete_booking(booking: BookingDep, db: DbDep) -> Response:
+def delete_booking(user: AdminUser, booking: BookingDep, db: DbDep) -> Response:
     booking.deleted_at = func.now()
     db.commit()
     return Response(status_code=204)

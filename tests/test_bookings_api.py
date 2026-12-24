@@ -1,5 +1,12 @@
+from datetime import date
+from decimal import Decimal
+
 import pytest
 from fastapi.testclient import TestClient
+
+from app.models import Booking, Guest, User
+from app.security import create_access_token
+from tests.conftest import TestingSession
 
 
 def make_guest(client: TestClient, email: str = "a@example.com") -> int:
@@ -49,6 +56,7 @@ def test_create_booking_calculates_nights_and_total(client: TestClient) -> None:
     assert body["nights"] == 3
     assert body["total_price"] == 301.5
     assert body["status"] == "pending"
+    assert body["created_by_id"] is None
     assert body["created_at"] and body["updated_at"]
 
 
@@ -95,6 +103,60 @@ def test_cancelled_booking_frees_the_room(client: TestClient) -> None:
     first = make_booking(client, guest_id)
     client.patch(f"/bookings/{first['id']}", json={"status": "cancelled"})
     make_booking(client, guest_id)
+
+
+def test_guest_patch_is_limited_to_dates_notes_and_cancellation(
+    client: TestClient,
+) -> None:
+    with TestingSession() as session:
+        owner = User(
+            email="patch-owner@example.com",
+            full_name="Owner",
+            hashed_password="unused",
+        )
+        guest = Guest(name="Guest", email="patch-guest@example.com")
+        session.add_all([owner, guest])
+        session.flush()
+        booking = Booking(
+            guest_id=guest.id,
+            created_by_id=owner.id,
+            room_number=204,
+            check_in=date(2027, 1, 10),
+            check_out=date(2027, 1, 13),
+            nightly_rate=Decimal("100.00"),
+        )
+        session.add(booking)
+        session.commit()
+        booking_id = booking.id
+        owner_id = owner.id
+
+    headers = {
+        "Authorization": f"Bearer {create_access_token(owner_id)}",
+    }
+    for changes in (
+        {"nightly_rate": 1.0},
+        {"room_number": 205},
+        {"status": "confirmed"},
+    ):
+        response = client.patch(
+            f"/bookings/{booking_id}", json=changes, headers=headers
+        )
+        assert response.status_code == 403
+
+    response = client.patch(
+        f"/bookings/{booking_id}",
+        json={"check_in": "2027-01-11", "notes": "late arrival"},
+        headers=headers,
+    )
+    assert response.status_code == 200
+    assert response.json()["check_in"] == "2027-01-11"
+    assert response.json()["notes"] == "late arrival"
+
+    response = client.patch(
+        f"/bookings/{booking_id}", json={"status": "cancelled"}, headers=headers
+    )
+    assert response.status_code == 200
+    assert response.json()["status"] == "cancelled"
 
 
 def test_patch_changes_only_sent_fields(client: TestClient) -> None:
@@ -177,6 +239,72 @@ def test_list_pagination_and_filters(client: TestClient) -> None:
     assert len(client.get("/bookings?room_number=103").json()["items"]) == 1
     assert client.get("/bookings?check_in_from=2027-03-05").json()["total"] == 3
     assert client.get("/bookings?status=confirmed").json()["total"] == 0
+
+
+def test_list_bookings_requires_login_and_limits_guest_to_own_bookings(
+    client: TestClient,
+) -> None:
+    assert client.get("/bookings").status_code == 401
+
+    with TestingSession() as session:
+        owner = User(
+            email="owner@example.com",
+            full_name="Owner",
+            hashed_password="unused",
+        )
+        other_owner = User(
+            email="other@example.com",
+            full_name="Other",
+            hashed_password="unused",
+        )
+        staff = User(
+            email="staff@example.com",
+            full_name="Staff",
+            hashed_password="unused",
+            role="staff",
+        )
+        guest = Guest(name="Guest", email="guest@example.com")
+        session.add_all([owner, other_owner, staff, guest])
+        session.flush()
+        session.add_all(
+            [
+                Booking(
+                    guest_id=guest.id,
+                    created_by_id=owner.id,
+                    room_number=101,
+                    check_in=date(2027, 1, 10),
+                    check_out=date(2027, 1, 12),
+                    nightly_rate=Decimal("100.00"),
+                ),
+                Booking(
+                    guest_id=guest.id,
+                    created_by_id=other_owner.id,
+                    room_number=102,
+                    check_in=date(2027, 1, 10),
+                    check_out=date(2027, 1, 12),
+                    nightly_rate=Decimal("100.00"),
+                ),
+            ]
+        )
+        session.commit()
+        owner_id = owner.id
+        staff_id = staff.id
+
+    owner_response = client.get(
+        "/bookings",
+        headers={"Authorization": f"Bearer {create_access_token(owner_id)}"},
+    )
+    assert owner_response.status_code == 200
+    assert owner_response.json()["total"] == 1
+    assert len(owner_response.json()["items"]) == 1
+
+    staff_response = client.get(
+        "/bookings",
+        headers={"Authorization": f"Bearer {create_access_token(staff_id)}"},
+    )
+    assert staff_response.status_code == 200
+    assert staff_response.json()["total"] == 2
+    assert len(staff_response.json()["items"]) == 2
 
 
 @pytest.mark.parametrize(

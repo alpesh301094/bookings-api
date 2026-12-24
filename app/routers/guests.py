@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.deps import DbDep, GuestDep
+from app.deps import CurrentUser, DbDep, GuestDep, StaffUser
 from app.models import Guest
 from app.schemas import GuestCreate, GuestOut
 
@@ -17,7 +17,7 @@ def check_email_exists(db: Session, email: str) -> bool:
 
 
 @router.post("", status_code=201)
-def create_guest(data: GuestCreate, db: DbDep) -> GuestOut:
+def create_guest(user: CurrentUser, data: GuestCreate, db: DbDep) -> GuestOut:
     try:
         guest = Guest(**data.model_dump())
         db.add(guest)
@@ -32,7 +32,7 @@ def create_guest(data: GuestCreate, db: DbDep) -> GuestOut:
 
 
 @router.get("/{guest_id}", status_code=200)
-def get_guest(guest: GuestDep) -> GuestOut:
+def get_guest(user: StaffUser, guest: GuestDep) -> GuestOut:
     return guest
 
 

@@ -63,10 +63,15 @@ class Booking(Base):
         ),
         Index("idx_bookings_room_dates", "room_number", "check_in", "check_out"),
         Index("idx_bookings_guest_id", "guest_id"),
+        Index("idx_bookings_created_by_id", "created_by_id"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     guest_id: Mapped[int] = mapped_column(ForeignKey("guests.id"))
+    # who created it (NULL for old rows made before logins existed)
+    created_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", name="fk_bookings_created_by_id")
+    )
     room_number: Mapped[int]
     check_in: Mapped[date]
     check_out: Mapped[date]

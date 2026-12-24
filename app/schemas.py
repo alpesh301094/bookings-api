@@ -55,6 +55,7 @@ class BookingOut(BaseModel):
 
     id: int
     guest_id: int
+    created_by_id: int | None
     room_number: int
     check_in: date
     check_out: date
