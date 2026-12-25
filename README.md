@@ -8,6 +8,7 @@ Alembic, and PostgreSQL.
 - Python 3.14+
 - [uv](https://docs.astral.sh/uv/)
 - PostgreSQL
+- Docker Desktop (optional, for the Docker Compose workflow)
 
 ## Installation
 
@@ -16,6 +17,18 @@ Install the project and development dependencies:
 ```powershell
 uv sync --group dev
 ```
+
+## Run with Docker
+
+1. Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` and `SECRET_KEY`.
+   Keep `.env` local; do not commit it.
+2. Build the images and start the services:
+
+   ```powershell
+   docker compose up --build
+   ```
+
+3. Open [http://localhost:8000/docs](http://localhost:8000/docs).
 
 ## Database Setup
 

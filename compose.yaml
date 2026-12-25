@@ -1,0 +1,53 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: hotel
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your .env file}
+      POSTGRES_DB: bookings
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5433:5433"   # only for you (psql, DBeaver); the API does not use it
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hotel -d bookings"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:   # not used by the API yet; the chatbot needs it in Month 2
+    image: redis:7
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:   # runs once, applies the migrations, then exits
+    build: .
+    command: ["alembic", "upgrade", "head"]
+    environment: &app_env
+      DATABASE_URL: postgresql+psycopg://hotel:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your .env file}@db:5432/bookings
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in your .env file}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment: *app_env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  pgdata:
