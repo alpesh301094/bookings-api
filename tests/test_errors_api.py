@@ -49,7 +49,15 @@ def test_500_hides_details_and_has_request_id(client: TestClient) -> None:
     app.dependency_overrides[get_db] = broken_db
     try:
         with TestClient(app, raise_server_exceptions=False) as c:
-            response = c.get("/health", headers={"X-Request-ID": "req-500"})
+            response = c.post(
+                "/auth/register",
+                json={
+                    "email": "error@example.com",
+                    "full_name": "Error Test",
+                    "password": "correct-horse-battery",
+                },
+                headers={"X-Request-ID": "req-500"},
+            )
     finally:
         app.dependency_overrides.pop(get_db, None)
     assert response.status_code == 500
