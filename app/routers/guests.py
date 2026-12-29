@@ -37,6 +37,6 @@ def get_guest(user: StaffUser, guest: GuestDep) -> GuestOut:
 
 
 @router.get("", response_model=list[GuestOut])
-def get_all_items(db: DbDep):
+def get_all_items(user: CurrentUser, db: DbDep):
     items = db.scalars(select(Guest)).all()
     return items
