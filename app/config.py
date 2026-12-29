@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://hotel:hotel_pass@localhost:5433/bookings"
     secret_key: str  # no default: the app must not start without a real secret
     access_token_minutes: int = 30
+    log_level: str = "INFO"
 
 
 settings = Settings()

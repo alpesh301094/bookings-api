@@ -8,7 +8,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     ports:
-      - "127.0.0.1:5433:5433"   # only for you (psql, DBeaver); the API does not use it
+      - "127.0.0.1:5433:5432"   # only for you (psql, DBeaver); the API does not use it
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U hotel -d bookings"]
       interval: 5s
