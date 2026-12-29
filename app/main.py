@@ -3,9 +3,9 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from app.routers import auth, bookings, guests
 from app.config import settings
 from app.logging_config import install, setup_logging
+from app.routers import auth, bookings, guests
 
 setup_logging(settings.log_level)
 app = FastAPI(title="Bookings API", version="0.1.0")
